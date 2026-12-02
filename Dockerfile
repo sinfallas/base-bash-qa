@@ -17,24 +17,38 @@ RUN apk add --no-cache git ca-certificates && \
     rm -rf /opt/bats-libs/*/.git && \
     chmod -R a+rX /opt/bats-libs
 
-ARG TARGETOS=linux
-ARG TARGETARCH=amd64
-ARG TARGETVARIANT=""
-RUN SHFMT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/mvdan/sh.git 'v3.*' | tail -n1 | sed 's/.*\///')" && \
+ARG TARGETOS
+ARG TARGETARCH
+ARG TARGETVARIANT
+RUN TARGETOS="${TARGETOS:-linux}" && \
+    TARGETARCH="${TARGETARCH:-amd64}" && \
+    TARGETVARIANT="${TARGETVARIANT:-}" && \
+    SHFMT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/mvdan/sh.git 'v3.*' | tail -n1 | sed 's/.*\///')" && \
     echo "Compilando shfmt version: ${SHFMT_TAG} (${TARGETOS}/${TARGETARCH}${TARGETVARIANT})" && \
     git clone --depth 1 --branch "${SHFMT_TAG}" https://github.com/mvdan/sh.git /src && \
     cd /src && \
     GOARM_VAL="${TARGETVARIANT#v}" && \
     CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${GOARM_VAL}" \
-      go build -trimpath -ldflags="-s -w -X main.version=${SHFMT_TAG}" -o /out/shfmt ./cmd/shfmt
+      go build -trimpath -ldflags="-s -w -X main.version=${SHFMT_TAG}" -o /out/shfmt ./cmd/shfmt && \
+    go version -m /out/shfmt | grep -Eq "GOARCH=${TARGETARCH}$"
 
 FROM ubuntu:${UBUNTU_VERSION}
-LABEL org.opencontainers.image.authors="Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)"
-LABEL org.opencontainers.image.description="Entorno de QA automatizado para Bash"
+ARG BUILD_DATE=""
+LABEL org.opencontainers.image.title="sinfallas/base-bash-qa" \
+      org.opencontainers.image.authors="Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)" \
+      org.opencontainers.image.description="Non-root ephemeral Bash QA environment (Ubuntu 26.04 LTS + BATS + 4 libs + ShellCheck + shfmt + kcov + jq)" \
+      org.opencontainers.image.source="https://github.com/sinfallas/base-bash-qa" \
+      org.opencontainers.image.url="https://hub.docker.com/r/sinfallas/base-bash-qa" \
+      org.opencontainers.image.licenses="GPL-2.0-only" \
+      org.opencontainers.image.created="${BUILD_DATE}"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-RUN apt-get update -qq && apt-get -y dist-upgrade && apt-get -y install --no-install-recommends --no-install-suggests bats shellcheck kcov curl wget git nano jq ca-certificates tzdata && apt-get clean && apt-get -y autoremove --purge && rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
+RUN apt-get update -qq && apt-get -y dist-upgrade && \
+    apt-get -y install --no-install-recommends --no-install-suggests \
+      bats shellcheck kcov curl wget git nano jq ca-certificates tzdata && \
+    apt-get clean && apt-get -y autoremove --purge && \
+    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
 COPY --from=builder --chmod=0755 /out/shfmt /usr/local/bin/shfmt
 COPY --from=builder /opt/bats-libs /opt/bats-libs
 
@@ -48,6 +62,6 @@ RUN groupadd -g 10001 appgroup \
 
 ENV HOME=/tmp
 USER 10001:10001
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+  CMD bats --version >/dev/null && shellcheck --version >/dev/null && shfmt --version >/dev/null && kcov --version >/dev/null || exit 1
 CMD ["bats", "test/"]
-ARG BUILD_DATE
-LABEL org.opencontainers.image.created=$BUILD_DATE
