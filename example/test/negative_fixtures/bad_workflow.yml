@@ -1,0 +1,8 @@
+---
+name: Broken Workflow
+on: push
+jobs:
+  broken:
+    runs-on: nonexistent-runner-9999
+    steps:
+      - run: echo "${{ github.not_a_real_context_field }}"

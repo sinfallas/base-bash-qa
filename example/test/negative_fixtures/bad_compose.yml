@@ -1,0 +1,5 @@
+---
+services:
+  qa:
+    image: alpine:3.21
+    not_a_valid_compose_field: true

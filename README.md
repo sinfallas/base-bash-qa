@@ -25,6 +25,9 @@
 | Static Analysis | `shellcheck` | `shellcheck -x -S warning <scripts>` |
 | Canonical Formatting | `shfmt` (v3, natively cross-compiled per `TARGETARCH`) | `/usr/local/bin/shfmt` (`shfmt -i 2 -ci -d`) |
 | Line Coverage | `kcov` | Emits Cobertura XML for Bash scripts |
+| YAML Linting | `yamllint` | `yamllint -d relaxed <files.yml>` |
+| GitHub Actions Linting | `actionlint` (statically cross-compiled per `TARGETARCH`) | `/usr/local/bin/actionlint` (`actionlint .github/workflows/*.yml`) |
+| Compose Validation | `docker-compose` (standalone static Go binary, offline) | `/usr/local/bin/docker-compose` (`docker-compose -f docker-compose.yml config -q`) |
 | CLI & Utilities | `jq`, `curl`, `wget`, `git`, `nano`, `ca-certificates`, `tzdata` | JSON assertions and offline test helpers |
 
 ## 4. Environment Variables, Permissions, and HEALTHCHECK
@@ -35,7 +38,7 @@
 | `WORKDIR` | `/app` | Default mount point for host workspaces |
 | `HOME` | `/tmp` | Read-only filesystem safe temporary home |
 | `DEBIAN_FRONTEND` | `noninteractive` | Non-interactive APT build configuration |
-| `HEALTHCHECK` | `bats`, `shellcheck`, `shfmt`, `kcov` `--version` | Interval `30s`, timeout `10s`, retries `3` |
+| `HEALTHCHECK` | `bats`, `shellcheck`, `shfmt`, `kcov`, `yamllint`, `actionlint`, `docker-compose` | Interval `30s`, timeout `10s`, retries `3` |
 
 ## 5. Quickstart (`docker run` and `docker-compose.yml`)
 

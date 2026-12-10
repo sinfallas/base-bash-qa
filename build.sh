@@ -192,6 +192,9 @@ validar_imagen() {
       shellcheck --version >/dev/null
       shfmt --version >/dev/null
       kcov --version >/dev/null
+      yamllint --version >/dev/null
+      actionlint --version >/dev/null
+      docker-compose version --short >/dev/null
       jq --version >/dev/null
     '
 
@@ -206,12 +209,27 @@ validar_imagen() {
       shellcheck -S warning src/math_utils.sh
       shfmt -d -i 2 -ci src/math_utils.sh
       bats test/math_utils.bats
+      yamllint -d relaxed configs/valid.yml configs/workflow_valid.yml configs/docker-compose.valid.yml
+      actionlint configs/workflow_valid.yml
+      docker-compose -f configs/docker-compose.valid.yml config -q
       if shellcheck -S warning test/negative_fixtures/bad_shell.sh >/dev/null 2>&1; then
         echo "ERROR: shellcheck no falló con bad_shell.sh" >&2
         exit 1
       fi
       if shfmt -d -i 2 -ci test/negative_fixtures/unformatted.sh >/dev/null 2>&1; then
         echo "ERROR: shfmt no falló con unformatted.sh" >&2
+        exit 1
+      fi
+      if yamllint -d relaxed test/negative_fixtures/bad_yaml.yml >/dev/null 2>&1; then
+        echo "ERROR: yamllint no falló con bad_yaml.yml" >&2
+        exit 1
+      fi
+      if actionlint test/negative_fixtures/bad_workflow.yml >/dev/null 2>&1; then
+        echo "ERROR: actionlint no falló con bad_workflow.yml" >&2
+        exit 1
+      fi
+      if docker-compose -f test/negative_fixtures/bad_compose.yml config -q >/dev/null 2>&1; then
+        echo "ERROR: docker-compose config no falló con bad_compose.yml" >&2
         exit 1
       fi
     '

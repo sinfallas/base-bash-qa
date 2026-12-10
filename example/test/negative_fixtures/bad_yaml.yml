@@ -1,0 +1,5 @@
+---
+service:
+  name: broken
+  name: duplicate-key
+   bad_indent: true

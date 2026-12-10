@@ -30,13 +30,44 @@ RUN TARGETOS="${TARGETOS:-linux}" && \
     GOARM_VAL="${TARGETVARIANT#v}" && \
     CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${GOARM_VAL}" \
       go build -trimpath -ldflags="-s -w -X main.version=${SHFMT_TAG}" -o /out/shfmt ./cmd/shfmt && \
-    go version -m /out/shfmt | grep -Eq "GOARCH=${TARGETARCH}$"
+    go version -m /out/shfmt | grep -Eq "GOARCH=${TARGETARCH}$" && \
+    rm -rf /src
+
+RUN TARGETOS="${TARGETOS:-linux}" && \
+    TARGETARCH="${TARGETARCH:-amd64}" && \
+    TARGETVARIANT="${TARGETVARIANT:-}" && \
+    ACTIONLINT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/rhysd/actionlint.git 'v1.*' | tail -n1 | sed 's/.*\///')" && \
+    echo "Compilando actionlint version: ${ACTIONLINT_TAG} (${TARGETOS}/${TARGETARCH}${TARGETVARIANT})" && \
+    git clone --depth 1 --branch "${ACTIONLINT_TAG}" https://github.com/rhysd/actionlint.git /src-actionlint && \
+    cd /src-actionlint && \
+    GOARM_VAL="${TARGETVARIANT#v}" && \
+    CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${GOARM_VAL}" \
+      go build -trimpath -ldflags="-s -w -X github.com/rhysd/actionlint.version=${ACTIONLINT_TAG#v}" -o /out/actionlint ./cmd/actionlint && \
+    go version -m /out/actionlint | grep -Eq "GOARCH=${TARGETARCH}$" && \
+    rm -rf /src-actionlint
+
+ARG X_NET_PATCH="v0.63.0"
+RUN TARGETOS="${TARGETOS:-linux}" && \
+    TARGETARCH="${TARGETARCH:-amd64}" && \
+    TARGETVARIANT="${TARGETVARIANT:-}" && \
+    COMPOSE_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/docker/compose.git 'v[2-9].*' | grep -vE '(rc|alpha|beta)' | tail -n1 | sed 's/.*\///')" && \
+    echo "Compilando docker-compose version: ${COMPOSE_TAG} (${TARGETOS}/${TARGETARCH}${TARGETVARIANT})" && \
+    git clone --depth 1 --branch "${COMPOSE_TAG}" https://github.com/docker/compose.git /src-compose && \
+    cd /src-compose && \
+    go get "golang.org/x/net@${X_NET_PATCH}" && \
+    go mod tidy && \
+    COMPOSE_PKG="$(awk '/^module /{print $2; exit}' go.mod)" && \
+    GOARM_VAL="${TARGETVARIANT#v}" && \
+    CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" GOARM="${GOARM_VAL}" \
+      go build -trimpath -ldflags="-s -w -X ${COMPOSE_PKG}/internal.Version=${COMPOSE_TAG}" -o /out/docker-compose ./cmd && \
+    go version -m /out/docker-compose | grep -Eq "GOARCH=${TARGETARCH}$" && \
+    rm -rf /src-compose
 
 FROM ubuntu:${UBUNTU_VERSION}
 ARG BUILD_DATE=""
 LABEL org.opencontainers.image.title="sinfallas/base-bash-qa" \
       org.opencontainers.image.authors="Jesus Palencia <sinfallas@gmail.com> (Creado en Tecno Consultores)" \
-      org.opencontainers.image.description="Non-root ephemeral Bash QA environment (Ubuntu 26.04 LTS + BATS + 4 libs + ShellCheck + shfmt + kcov + jq)" \
+      org.opencontainers.image.description="Non-root ephemeral Bash & DevOps QA environment (Ubuntu 26.04 LTS + BATS + 4 libs + ShellCheck + shfmt + kcov + yamllint + actionlint + docker-compose + jq)" \
       org.opencontainers.image.source="https://github.com/sinfallas/base-bash-qa" \
       org.opencontainers.image.url="https://hub.docker.com/r/sinfallas/base-bash-qa" \
       org.opencontainers.image.licenses="GPL-2.0-only" \
@@ -46,10 +77,12 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 RUN apt-get update -qq && apt-get -y dist-upgrade && \
     apt-get -y install --no-install-recommends --no-install-suggests \
-      bats shellcheck kcov curl wget git nano jq ca-certificates tzdata && \
+      bats shellcheck kcov yamllint curl wget git nano jq ca-certificates tzdata && \
     apt-get clean && apt-get -y autoremove --purge && \
     rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
 COPY --from=builder --chmod=0755 /out/shfmt /usr/local/bin/shfmt
+COPY --from=builder --chmod=0755 /out/actionlint /usr/local/bin/actionlint
+COPY --from=builder --chmod=0755 /out/docker-compose /usr/local/bin/docker-compose
 COPY --from=builder /opt/bats-libs /opt/bats-libs
 
 WORKDIR /app
@@ -63,5 +96,5 @@ RUN groupadd -g 10001 appgroup \
 ENV HOME=/tmp
 USER 10001:10001
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-  CMD bats --version >/dev/null && shellcheck --version >/dev/null && shfmt --version >/dev/null && kcov --version >/dev/null || exit 1
+  CMD bats --version >/dev/null && shellcheck --version >/dev/null && shfmt --version >/dev/null && kcov --version >/dev/null && yamllint --version >/dev/null && actionlint --version >/dev/null && docker-compose version --short >/dev/null || exit 1
 CMD ["bats", "test/"]

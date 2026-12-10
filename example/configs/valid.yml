@@ -1,0 +1,5 @@
+---
+service:
+  name: qa-smoke
+  enabled: true
+  retries: 3
