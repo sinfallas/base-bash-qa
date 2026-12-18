@@ -1,9 +1,10 @@
 ARG UBUNTU_VERSION=26.04
 
 FROM --platform=$BUILDPLATFORM golang:1-alpine AS builder
+ARG BATS_MOCK_SHA="48fce74482a4d2bb879b904ccab31b6bc98e3224"
 RUN apk add --no-cache git ca-certificates && \
     mkdir -p /opt/bats-libs && \
-    get_latest_tag() { git ls-remote --tags --refs --sort="v:refname" "$1" | tail -n1 | sed 's/.*\///'; } && \
+    get_latest_tag() { git ls-remote --tags --refs --sort="v:refname" "$1" | grep -vE '(rc|alpha|beta)' | tail -n1 | sed 's/.*\///'; } && \
     SUPPORT_TAG=$(get_latest_tag "https://github.com/bats-core/bats-support.git") && \
     echo "bats-support tag: $SUPPORT_TAG" && \
     git clone --depth 1 --branch "$SUPPORT_TAG" https://github.com/bats-core/bats-support.git /opt/bats-libs/bats-support && \
@@ -13,7 +14,11 @@ RUN apk add --no-cache git ca-certificates && \
     FILE_TAG=$(get_latest_tag "https://github.com/bats-core/bats-file.git") && \
     echo "bats-file tag: $FILE_TAG" && \
     git clone --depth 1 --branch "$FILE_TAG" https://github.com/bats-core/bats-file.git /opt/bats-libs/bats-file && \
-    git clone --depth 1 https://github.com/grayhemp/bats-mock.git /opt/bats-libs/bats-mock && \
+    git init /opt/bats-libs/bats-mock && \
+    git -C /opt/bats-libs/bats-mock remote add origin https://github.com/grayhemp/bats-mock.git && \
+    git -C /opt/bats-libs/bats-mock fetch --depth 1 origin "${BATS_MOCK_SHA}" && \
+    git -C /opt/bats-libs/bats-mock checkout --detach FETCH_HEAD && \
+    [ "$(git -C /opt/bats-libs/bats-mock rev-parse HEAD)" = "${BATS_MOCK_SHA}" ] && \
     rm -rf /opt/bats-libs/*/.git && \
     chmod -R a+rX /opt/bats-libs
 
@@ -23,7 +28,7 @@ ARG TARGETVARIANT
 RUN TARGETOS="${TARGETOS:-linux}" && \
     TARGETARCH="${TARGETARCH:-amd64}" && \
     TARGETVARIANT="${TARGETVARIANT:-}" && \
-    SHFMT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/mvdan/sh.git 'v3.*' | tail -n1 | sed 's/.*\///')" && \
+    SHFMT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/mvdan/sh.git 'v3.*' | grep -vE '(rc|alpha|beta)' | tail -n1 | sed 's/.*\///')" && \
     echo "Compilando shfmt version: ${SHFMT_TAG} (${TARGETOS}/${TARGETARCH}${TARGETVARIANT})" && \
     git clone --depth 1 --branch "${SHFMT_TAG}" https://github.com/mvdan/sh.git /src && \
     cd /src && \
@@ -36,7 +41,7 @@ RUN TARGETOS="${TARGETOS:-linux}" && \
 RUN TARGETOS="${TARGETOS:-linux}" && \
     TARGETARCH="${TARGETARCH:-amd64}" && \
     TARGETVARIANT="${TARGETVARIANT:-}" && \
-    ACTIONLINT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/rhysd/actionlint.git 'v1.*' | tail -n1 | sed 's/.*\///')" && \
+    ACTIONLINT_TAG="$(git ls-remote --tags --refs --sort='v:refname' https://github.com/rhysd/actionlint.git 'v1.*' | grep -vE '(rc|alpha|beta)' | tail -n1 | sed 's/.*\///')" && \
     echo "Compilando actionlint version: ${ACTIONLINT_TAG} (${TARGETOS}/${TARGETARCH}${TARGETVARIANT})" && \
     git clone --depth 1 --branch "${ACTIONLINT_TAG}" https://github.com/rhysd/actionlint.git /src-actionlint && \
     cd /src-actionlint && \
@@ -46,7 +51,7 @@ RUN TARGETOS="${TARGETOS:-linux}" && \
     go version -m /out/actionlint | grep -Eq "GOARCH=${TARGETARCH}$" && \
     rm -rf /src-actionlint
 
-ARG X_NET_PATCH="v0.63.0"
+ARG X_NET_PATCH="v0.65.0"
 RUN TARGETOS="${TARGETOS:-linux}" && \
     TARGETARCH="${TARGETARCH:-amd64}" && \
     TARGETVARIANT="${TARGETVARIANT:-}" && \

@@ -27,7 +27,7 @@ target "_common" {
   dockerfile = "Dockerfile"
   pull       = true
   args = {
-    BUILD_DATE     = BUILD_DATE
+    BUILD_DATE     = BUILD_DATE != "" ? BUILD_DATE : timestamp()
     UBUNTU_VERSION = UBUNTU_VERSION
   }
 }
