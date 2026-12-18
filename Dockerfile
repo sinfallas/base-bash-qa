@@ -84,7 +84,7 @@ RUN apt-get update -qq && apt-get -y dist-upgrade && \
     apt-get -y install --no-install-recommends --no-install-suggests \
       bats shellcheck kcov yamllint curl wget git nano jq ca-certificates tzdata && \
     apt-get clean && apt-get -y autoremove --purge && \
-    rm -rf /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
+    rm -rf /usr/bin/pebble /var/lib/pebble /var/lib/apt/lists/* /var/cache/apt/archives/* /tmp/*
 COPY --from=builder --chmod=0755 /out/shfmt /usr/local/bin/shfmt
 COPY --from=builder --chmod=0755 /out/actionlint /usr/local/bin/actionlint
 COPY --from=builder --chmod=0755 /out/docker-compose /usr/local/bin/docker-compose

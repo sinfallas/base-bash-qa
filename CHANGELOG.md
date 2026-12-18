@@ -6,6 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased] - 2026-12-18
 
+### Security
+- Pruned unused Canonical `/usr/bin/pebble` binary embedded in `ubuntu:26.04` (Go `1.27.3`) to prevent 6 `HIGH` Go stdlib CVEs (`CVE-2026-97044`..`97053`).
+
 ### Changed
 - Bumped `X_NET_PATCH` to `v0.65.0` when building `docker-compose`.
 - Migrated legacy `changelog` to Keep a Changelog format (`CHANGELOG.md`).
